@@ -192,15 +192,20 @@ function domainBreakdown(exam, attempt, pass) {
 }
 
 // ---- question list with filter chips -------------------------------------------------------
-// Every card is built once; a chip only hides or shows them.
+// Every card is built once; the chips only hide or show them. One result chip is picked, and
+// each extra chip adds a condition (AND). An extra chip's "not" box flips it to "without"; it
+// lights up only together with its chip, never alone.
 
-const FILTERS = [
+const RESULTS = [
   ['all', 'All', () => true],
   ['correct', 'Correct', (it) => it.verdict === 'Correct'],
   ['incorrect', 'Incorrect', (it) => it.verdict === 'Incorrect'],
   ['unanswered', 'Unanswered', (it) => it.verdict === 'Unanswered'],
-  ['bookmarked', '★ Bookmarked', (it) => it.bookmarked],
-  ['notes', 'With notes', (it) => it.note],
+];
+
+const EXTRAS = [
+  ['bookmarked', '★ Bookmarked'],
+  ['note', 'With notes'],
 ];
 
 function questionList(exam, attempt) {
@@ -214,25 +219,42 @@ function questionList(exam, attempt) {
     };
   });
   const chips = h('div', { class: 'chips' });
-  const empty = h('div', { class: 'empty-view', hidden: true }, 'No questions match this filter.');
-  let current = 'all';
+  const showing = h('span', { class: 'muted small num' });
+  const empty = h('div', { class: 'empty-view', hidden: true }, 'No questions match these filters.');
+  let result = 'all';
+  const extra = { bookmarked: null, note: null }; // null (off), 'with' or 'without'
+  const passExtras = (it) => EXTRAS.every(([key]) => !extra[key] || it[key] === (extra[key] === 'with'));
   const draw = () => {
-    const test = FILTERS.find((f) => f[0] === current)[2];
+    const test = RESULTS.find((r) => r[0] === result)[2];
     let shown = 0;
     for (const it of items) {
-      it.el.hidden = !test(it);
+      it.el.hidden = !(test(it) && passExtras(it));
       if (!it.el.hidden) shown += 1;
     }
     empty.hidden = shown > 0;
-    clear(chips, FILTERS.map(([key, label, t]) => h('button', {
-      type: 'button', class: `chip${current === key ? ' on' : ''}`, 'aria-pressed': String(current === key),
-      onclick: () => { current = key; draw(); },
-    }, `${label} `, h('span', { class: 'num chip-count' }, items.filter(t).length))));
+    showing.textContent = `Showing ${shown} of ${items.length}`;
+    clear(chips,
+      RESULTS.map(([key, label, t]) => h('button', {
+        type: 'button', class: `chip${result === key ? ' on' : ''}`, 'aria-pressed': String(result === key),
+        onclick: () => { result = key; draw(); },
+      }, `${label} `, h('span', { class: 'num chip-count' }, items.filter((it) => t(it) && passExtras(it)).length))),
+      h('span', { class: 'chip-sep', 'aria-hidden': 'true' }),
+      EXTRAS.map(([key, label]) => h('span', { class: 'chip-pair' },
+        h('button', {
+          type: 'button', class: `chip chip-not${extra[key] === 'without' ? ' on' : ''}`,
+          'aria-pressed': String(extra[key] === 'without'), title: `Only questions without: ${label}`,
+          onclick: () => { extra[key] = extra[key] === 'without' ? 'with' : 'without'; draw(); },
+        }, 'not'),
+        h('button', {
+          type: 'button', class: `chip${extra[key] ? ' on' : ''}`, 'aria-pressed': String(!!extra[key]),
+          onclick: () => { extra[key] = extra[key] ? null : 'with'; draw(); },
+        }, label))));
   };
   draw();
   return [
     h('section', { class: 'panel qfilter' },
-      h('div', { class: 'panel-head' }, h('h2', { class: 'section-title' }, 'Questions'), chips)),
+      h('div', { class: 'panel-head' },
+        h('div', { class: 'qfilter-title' }, h('h2', { class: 'section-title' }, 'Questions'), showing), chips)),
     h('section', { class: 'qresults', 'aria-label': 'Questions' }, items.map((it) => it.el), empty)];
 }
 

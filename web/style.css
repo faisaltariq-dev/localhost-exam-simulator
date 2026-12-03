@@ -278,8 +278,12 @@ tr.green td { background: var(--ok-soft); }
 .pct.pass { color: var(--ok); }
 .pct.fail { color: var(--bad); }
 .qfilter .panel-head { border-bottom: 0; }
+.qfilter-title { display: flex; align-items: baseline; gap: 10px; }
 .chip .chip-count { opacity: 0.7; }
-.qresults { display: grid; gap: 12px; }
+.chip-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
+.chip-pair { display: inline-flex; }
+.chip-pair .chip-not { border-right: 0; border-radius: 999px 0 0 999px; padding-left: 10px; padding-right: 7px; font-style: italic; }
+.chip-pair .chip-not + .chip { border-radius: 0 999px 999px 0; padding-left: 7px; }.qresults { display: grid; gap: 12px; }
 .qresult { padding: 16px 20px; display: grid; gap: 10px; }
 .qresult[hidden] { display: none; }
 .qresult .qtext { margin: 0; }
