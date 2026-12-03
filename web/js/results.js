@@ -17,8 +17,7 @@ export async function render(root, ctx, examId, number) {
   clear(root, bar, h('div', { class: 'page results' },
     header(ctx, exam, attempt, data.green_attempt === attempt.number, pass, instructions),
     domainBreakdown(exam, attempt, pass),
-    h('section', { class: 'qresults', 'aria-label': 'Questions' },
-      exam.questions.map((q) => questionResult(exam, attempt, q)))));
+    questionList(exam, attempt)));
 }
 
 function header(ctx, exam, attempt, isGreen, pass, instructions) {
@@ -190,6 +189,51 @@ function domainBreakdown(exam, attempt, pass) {
     h('div', { class: 'tablewrap' }, h('table', { class: 'domains' },
       h('thead', null, h('tr', null, h('th', null, 'Domain'), h('th', null, 'Correct'), h('th', null, 'Score'))),
       h('tbody', null, rows))));
+}
+
+// ---- question list with filter chips -------------------------------------------------------
+// Every card is built once; a chip only hides or shows them.
+
+const FILTERS = [
+  ['all', 'All', () => true],
+  ['correct', 'Correct', (it) => it.verdict === 'Correct'],
+  ['incorrect', 'Incorrect', (it) => it.verdict === 'Incorrect'],
+  ['unanswered', 'Unanswered', (it) => it.verdict === 'Unanswered'],
+  ['bookmarked', '★ Bookmarked', (it) => it.bookmarked],
+  ['notes', 'With notes', (it) => it.note],
+];
+
+function questionList(exam, attempt) {
+  const items = exam.questions.map((q) => {
+    const yours = attempt.answers[String(q.number)] || null;
+    return {
+      el: questionResult(exam, attempt, q),
+      verdict: !yours ? 'Unanswered' : yours === q.answer ? 'Correct' : 'Incorrect',
+      bookmarked: attempt.bookmarks.includes(q.number),
+      note: !!attempt.notes[String(q.number)],
+    };
+  });
+  const chips = h('div', { class: 'chips' });
+  const empty = h('div', { class: 'empty-view', hidden: true }, 'No questions match this filter.');
+  let current = 'all';
+  const draw = () => {
+    const test = FILTERS.find((f) => f[0] === current)[2];
+    let shown = 0;
+    for (const it of items) {
+      it.el.hidden = !test(it);
+      if (!it.el.hidden) shown += 1;
+    }
+    empty.hidden = shown > 0;
+    clear(chips, FILTERS.map(([key, label, t]) => h('button', {
+      type: 'button', class: `chip${current === key ? ' on' : ''}`, 'aria-pressed': String(current === key),
+      onclick: () => { current = key; draw(); },
+    }, `${label} `, h('span', { class: 'num chip-count' }, items.filter(t).length))));
+  };
+  draw();
+  return [
+    h('section', { class: 'panel qfilter' },
+      h('div', { class: 'panel-head' }, h('h2', { class: 'section-title' }, 'Questions'), chips)),
+    h('section', { class: 'qresults', 'aria-label': 'Questions' }, items.map((it) => it.el), empty)];
 }
 
 function questionResult(exam, attempt, q) {
